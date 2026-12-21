@@ -109,6 +109,25 @@ const supportedAssurance = (request: AgentExchangeRequest): boolean =>
     request.assurance.credential === "token-confined-broker" &&
     request.assurance.execution === "purpose-bound");
 
+/* No usable code in the mailbox (none yet, more than one, too many): the
+ * inbox works, so Agent Exchange's health counts it only when it keeps
+ * happening. */
+const NO_VALUE: ReadonlySet<EmailSourceFailure> = new Set([
+  "ambiguous_match",
+  "candidate_limit",
+  "no_match",
+]);
+
+/** What a failure was, for health tracking, never a message or a code. A
+ *  failed lookup keeps @absolutejs/email's error, whose message is fixed and
+ *  whose cause holds only the provider error's name, code and status. */
+const failureCause = (failure: EmailSourceFailure, error: unknown) =>
+  NO_VALUE.has(failure)
+    ? { code: "no_value", reason: failure }
+    : failure === "lookup_failed"
+      ? error
+      : { code: failure };
+
 export const createEmailVerificationCodeSource = (
   options: EmailAgentExchangeSourceOptions,
 ): SensitiveValueSource => {
@@ -211,7 +230,9 @@ export const createEmailVerificationCodeSource = (
         } catch {
           /* Observers cannot change authorization or expose errors. */
         }
-        throw new AgentExchangeError("source_failed");
+        throw new AgentExchangeError("source_failed", {
+          cause: failureCause(failure, error),
+        });
       }
     },
   });

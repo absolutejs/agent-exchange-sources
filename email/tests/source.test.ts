@@ -183,7 +183,10 @@ describe("email Agent Exchange source", () => {
           },
         }),
       ),
-    ).rejects.toEqual(new AgentExchangeError("source_failed"));
+    ).rejects.toMatchObject({
+      code: "source_failed",
+      message: "Sensitive value retrieval failed.",
+    });
 
     const temporalProfile: EmailAgentExchangeProfile = {
       ...PROFILE,
@@ -195,9 +198,10 @@ describe("email Agent Exchange source", () => {
       profiles: [temporalProfile],
       resolveAccountEmail: () => "member@example.net",
     });
-    await expect(disabled.read(request())).rejects.toEqual(
-      new AgentExchangeError("source_failed"),
-    );
+    await expect(disabled.read(request())).rejects.toMatchObject({
+      code: "source_failed",
+      message: "Sensitive value retrieval failed.",
+    });
 
     const enabled = createEmailVerificationCodeSource({
       allowTemporalOnlyCorrelation: true,
@@ -252,9 +256,10 @@ describe("email Agent Exchange source", () => {
       resolveAccountEmail: () => "member@example.net",
     });
 
-    await expect(source.read(request())).rejects.toEqual(
-      new AgentExchangeError("source_failed"),
-    );
+    await expect(source.read(request())).rejects.toMatchObject({
+      code: "source_failed",
+      message: "Sensitive value retrieval failed.",
+    });
   });
 
   test("redacts mailbox, parser, and account resolver failures", async () => {
@@ -292,7 +297,10 @@ describe("email Agent Exchange source", () => {
         await source.read(request());
         throw new Error("expected source failure");
       } catch (error) {
-        expect(error).toEqual(new AgentExchangeError("source_failed"));
+        expect(error).toMatchObject({
+          code: "source_failed",
+          message: "Sensitive value retrieval failed.",
+        });
         expect(JSON.stringify(error)).not.toContain("482193");
         expect(String(error)).not.toContain("482193");
       }
@@ -402,9 +410,10 @@ test("newest selection uses the latest authenticated code across a long lookback
     profiles: [temporalProfile],
     resolveAccountEmail: () => "member@example.net",
   });
-  await expect(unique.read(request())).rejects.toEqual(
-    new AgentExchangeError("source_failed"),
-  );
+  await expect(unique.read(request())).rejects.toMatchObject({
+    code: "source_failed",
+    message: "Sensitive value retrieval failed.",
+  });
 });
 
 test("a full 24-hour newest lookback still fits the lookup window cap", async () => {
@@ -428,4 +437,37 @@ test("a full 24-hour newest lookback still fits the lookup window cap", async ()
   );
   const window = seen[0]!.notAfter.getTime() - seen[0]!.notBefore.getTime();
   expect(window).toBe(24 * 60 * 60_000);
+});
+
+test("a failure carries a cause for health tracking, never the provider's text", async () => {
+  const causeOf = async (find: () => Promise<never>) => {
+    const source = createEmailVerificationCodeSource({
+      lookup: { find },
+      now: () => NOW,
+      profiles: [PROFILE],
+      resolveAccountEmail: () => "member@example.net",
+    });
+    const error: unknown = await Promise.resolve()
+      .then(() => source.read(request()))
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(AgentExchangeError);
+    expect(error).toMatchObject({ code: "source_failed" });
+    const cause = error instanceof Error ? error.cause : undefined;
+    expect(JSON.stringify(cause)).not.toContain("private");
+    expect(JSON.stringify(cause)).not.toContain("member");
+    return cause;
+  };
+  // An inbox with no matching email yet works: health counts it quietly.
+  expect(await causeOf(async () => [] as never)).toEqual({
+    code: "no_value",
+    reason: "no_match",
+  });
+  // A refused login keeps what it was, through @absolutejs/email's cause.
+  const refused = await causeOf(async () => {
+    throw new Error("AUTHENTICATIONFAILED private response for member");
+  });
+  expect(refused).toMatchObject({
+    cause: { code: "AUTHENTICATIONFAILED" },
+    code: "lookup_failed",
+  });
 });
