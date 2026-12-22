@@ -51,6 +51,7 @@ test("email source completes a real Agency and E2EE exchange without receipt lea
   });
   const submitted: string[] = [];
   const receiver = createAgentExchangeReceiver({
+    guard: "synthetic",
     consent: {
       assertAllows: (request) => ({
         consentId: "paired-users",
@@ -58,7 +59,7 @@ test("email source completes a real Agency and E2EE exchange without receipt lea
       }),
     },
     e2ee,
-    replay: createMemoryAgentExchangeReplayStore(),
+
     sink: {
       submit: ({ plaintext }) => {
         submitted.push(new TextDecoder().decode(plaintext));
@@ -106,6 +107,7 @@ test("email source completes a real Agency and E2EE exchange without receipt lea
   });
   let sourceBytes: Uint8Array | undefined;
   const sender = createAgentExchangeSender({
+    guard: "synthetic",
     agency,
     e2ee,
     keyDirectory: {
