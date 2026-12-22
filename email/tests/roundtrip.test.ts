@@ -1,3 +1,4 @@
+import { createMemoryAgencyResults } from "@absolutejs/agency";
 import { expect, test } from "bun:test";
 import {
   createAgentExchangeReceiver,
@@ -35,7 +36,14 @@ test("email source completes a real Agency and E2EE exchange without receipt lea
             kind: "allow",
           },
   };
-  const agency = createAgency({ policy, store: createMemoryAgencyStore() });
+  const agency = createAgency({
+    tenantId: "fixture",
+    policyRevision: () => "v1",
+    authorize: () => true,
+    results: createMemoryAgencyResults(),
+    policy,
+    store: createMemoryAgencyStore(),
+  });
   const keys = await generateWebCryptoRecipientKeyPair();
   const e2ee = createWebCryptoEnvelopeProvider({
     resolveRecipientPrivateKey: async (handle) =>
@@ -114,6 +122,7 @@ test("email source completes a real Agency and E2EE exchange without receipt lea
     transport: { deliver: (delivery) => receiver.receive(delivery) },
   });
   const requested = await sender.request({
+    idempotencyKey: "email-fixture",
     assurance: {
       approval: "policy",
       credential: "bearer",

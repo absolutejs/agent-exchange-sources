@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "Test compatibility with Agent Exchange 0.7 and the Agency 0.9 stack."
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.7.2"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "A failure outside the mailbox (resolving the account's address, a database that's down) keeps its name, code and status as the cause for health instead of being dropped; an unusable profile says invalid; a mailbox lookup that never answers times out after lookupTimeoutMs (default 30 s)",
 					"symbols": [
 						"createEmailVerificationCodeSource",
