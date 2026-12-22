@@ -6,6 +6,20 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "A failure outside the mailbox (resolving the account's address, a database that's down) keeps its name, code and status as the cause for health instead of being dropped; an unusable profile says invalid; a mailbox lookup that never answers times out after lookupTimeoutMs (default 30 s)",
+					"symbols": [
+						"createEmailVerificationCodeSource",
+						"EmailAgentExchangeSourceOptions"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.7.1"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "A failure keeps its fixed source_failed error but now carries a cause for Agent Exchange's health checks. No usable code in the mailbox (none yet, more than one, too many) is code no_value, which agent_exchange_source counts only when it keeps happening, so an inbox waiting for its email no longer fails the check. A failed lookup keeps @absolutejs/email's error, whose cause says what failed (a refused login, an outage) without the provider's text"
 				},
 				{

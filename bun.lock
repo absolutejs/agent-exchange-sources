@@ -12,7 +12,7 @@
     },
     "email": {
       "name": "@absolutejs/agent-exchange-email",
-      "version": "0.6.3",
+      "version": "0.7.1",
       "dependencies": {
         "@absolutejs/email": "^0.14.2",
         "@absolutejs/manifest": "^0.10.0",

@@ -39,6 +39,9 @@ export type EmailAgentExchangeSourceOptions = {
   readonly allowTemporalOnlyCorrelation?: boolean;
   readonly clockSkewMs?: number;
   readonly lookup: EmailVerificationMessageLookup;
+  /** How long one mailbox lookup may take before it counts as timed out.
+   *  Default 30 s. */
+  readonly lookupTimeoutMs?: number;
   readonly maxBodyBytes?: number;
   readonly maxCandidates?: number;
   readonly maxLookbackMs?: number;
@@ -121,12 +124,57 @@ const NO_VALUE: ReadonlySet<EmailSourceFailure> = new Set([
 /** What a failure was, for health tracking, never a message or a code. A
  *  failed lookup keeps @absolutejs/email's error, whose message is fixed and
  *  whose cause holds only the provider error's name, code and status. */
-const failureCause = (failure: EmailSourceFailure, error: unknown) =>
-  NO_VALUE.has(failure)
-    ? { code: "no_value", reason: failure }
-    : failure === "lookup_failed"
-      ? error
-      : { code: failure };
+const failureCause = (failure: EmailSourceFailure, error: unknown) => {
+  if (NO_VALUE.has(failure)) return { code: "no_value", reason: failure };
+  if (failure === "lookup_failed") return error;
+  // A profile that can't be used is the app's configuration.
+  if (failure === "invalid_profile")
+    return { agentExchangeFailure: "invalid", code: failure };
+  // Anything else (resolving the account's address, a database that's down)
+  // keeps the error's name, code, SQLSTATE and status as its own cause,
+  // never its message.
+  const cause = safeFields(error);
+  return { code: failure, ...(cause && { cause }) };
+};
+
+const safeFields = (error: unknown) => {
+  if (!(error instanceof Object)) return undefined;
+  const fields: Record<string, string | number> = {};
+  for (const name of ["name", "code", "errno", "status", "statusCode"]) {
+    const value: unknown = Reflect.get(error, name);
+    if (typeof value === "string" || typeof value === "number")
+      fields[name] = value;
+  }
+  return Object.keys(fields).length > 0 ? fields : undefined;
+};
+
+const DEFAULT_LOOKUP_TIMEOUT_MS = 30_000;
+
+/** A mailbox provider that never answers must not hang the exchange. */
+const timedLookup = (
+  lookup: EmailVerificationMessageLookup,
+  timeoutMs: number,
+): EmailVerificationMessageLookup => ({
+  find: async (input) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () =>
+          reject(
+            Object.assign(new Error("Mailbox lookup timed out"), {
+              name: "TimeoutError",
+            }),
+          ),
+        timeoutMs,
+      );
+    });
+    try {
+      return await Promise.race([lookup.find(input), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+});
 
 export const createEmailVerificationCodeSource = (
   options: EmailAgentExchangeSourceOptions,
@@ -148,6 +196,10 @@ export const createEmailVerificationCodeSource = (
     throw new AgentExchangeError("source_failed");
   }
   const now = options.now ?? Date.now;
+  const lookupTimeoutMs = options.lookupTimeoutMs ?? DEFAULT_LOOKUP_TIMEOUT_MS;
+  if (!validBoundedInteger(lookupTimeoutMs, 5 * 60_000) || lookupTimeoutMs < 1)
+    throw new AgentExchangeError("source_failed");
+  const lookup = timedLookup(options.lookup, lookupTimeoutMs);
 
   return Object.freeze({
     read: async (request) => {
@@ -196,7 +248,7 @@ export const createEmailVerificationCodeSource = (
               )
             : request.createdAt - maxLookbackMs;
 
-        return await retrieveEmailVerificationCode(options.lookup, {
+        return await retrieveEmailVerificationCode(lookup, {
           accountEmail,
           expectedOrigin: request.resource.origin,
           ...(options.maxBodyBytes === undefined

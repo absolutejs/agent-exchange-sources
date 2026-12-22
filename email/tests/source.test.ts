@@ -471,3 +471,35 @@ test("a failure carries a cause for health tracking, never the provider's text",
     code: "lookup_failed",
   });
 });
+
+test("a database that's down while resolving the address reaches health; a hung mailbox times out", async () => {
+  const { agentExchangeFailureKind } =
+    await import("@absolutejs/agent-exchange/health");
+  const down = createEmailVerificationCodeSource({
+    lookup: { find: () => Promise.resolve([message()]) },
+    now: () => NOW,
+    profiles: [PROFILE],
+    resolveAccountEmail: () => {
+      throw Object.assign(new Error("connect ECONNREFUSED 10.0.0.5:5432"), {
+        code: "ECONNREFUSED",
+      });
+    },
+  });
+  const refused = await Promise.resolve()
+    .then(() => down.read(request()))
+    .catch((error: unknown) => error);
+  expect(agentExchangeFailureKind(refused)).toBe("down");
+  expect(JSON.stringify(refused)).not.toContain("10.0.0.5");
+
+  const hung = createEmailVerificationCodeSource({
+    lookup: { find: () => new Promise<never>(() => undefined) },
+    lookupTimeoutMs: 20,
+    now: () => NOW,
+    profiles: [PROFILE],
+    resolveAccountEmail: () => "member@example.net",
+  });
+  const late = await Promise.resolve()
+    .then(() => hung.read(request()))
+    .catch((error: unknown) => error);
+  expect(agentExchangeFailureKind(late)).toBe("timeout");
+});
