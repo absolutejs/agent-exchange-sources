@@ -96,3 +96,7 @@ It receives only a fixed category (`no_match`, `ambiguous_match`, `candidate_lim
 caught exception, code, message body, provider response, or source evidence.
 Observer failures are ignored and retrieval continues to fail closed. Hosts may
 record these categories for operational diagnosis without exposing secrets.
+
+## Email 0.15
+
+Use verified, normalized inputs from the host. Live mailbox lookups require tenant- and mailbox-scoped credential leases and fresh permission checks. Do not forward raw webhook events or credentials to discovery or verification.

@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Verify compatibility with Email 0.15 scoped mailbox access."
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.7.4"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Test compatibility with the scoped Agent Exchange 0.8 delivery contract."
 				}

@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/agent-exchange-email",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Deterministic, model-blind email verification-code source for @absolutejs/agent-exchange.",
   "type": "module",
   "license": "Apache-2.0",
@@ -58,7 +58,7 @@
     "prepublishOnly": "bun run check:package"
   },
   "dependencies": {
-    "@absolutejs/email": "^0.14.2",
+    "@absolutejs/email": "0.15.0",
     "@absolutejs/manifest": "^0.10.0",
     "typebox": "^1.4.8"
   },
