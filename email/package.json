@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/agent-exchange-email",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "description": "Deterministic, model-blind email verification-code source for @absolutejs/agent-exchange.",
   "type": "module",
   "license": "Apache-2.0",
@@ -33,7 +33,8 @@
       "import": "./dist/manifest.js",
       "default": "./dist/manifest.js"
     },
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "files": [
     "CHANGELOG.md",
@@ -41,7 +42,8 @@
     "README.md",
     "SECURITY.md",
     "changelog.json",
-    "dist"
+    "dist",
+    "diagnostics.mjs"
   ],
   "publishConfig": {
     "access": "public"
@@ -89,6 +91,8 @@
           "@absolutejs/agent-exchange/*"
         ]
       }
-    }
+    },
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }
